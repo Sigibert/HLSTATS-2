@@ -635,6 +635,10 @@ sub getPlayerId
     if ( $row->rows > 0 ) {
        $pid =$row->fetchrow_array;
        $row->finish;
+       # An id bound to player 0 is bound to nobody (the player could not be added then), and its key keeps the right
+       # one out: taken off, the caller adds the player and binds it again
+       exec_now('DELETE FROM hlstats_PlayerUniqueIds WHERE uniqueId = ? AND game = ? AND playerId = 0',
+           $uniqueId, $g_servers{$s_addr}->{game}) unless $pid;
     }
     return $pid;
 }

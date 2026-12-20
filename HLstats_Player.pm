@@ -280,7 +280,9 @@ sub setUniqueId
 
         # This is a new player. Create a new record for them in the Players
         $self->insertPlayer();
-        ::exec_now(q{INSERT IGNORE INTO hlstats_PlayerUniqueIds (playerId, uniqueId, game) VALUES (?, ?, ?)}, $self->{playerid}, $uniqueid, $game);
+        # Without a player there is nobody to bind the id to: the next event of the player tries again
+        ::exec_now(q{INSERT IGNORE INTO hlstats_PlayerUniqueIds (playerId, uniqueId, game) VALUES (?, ?, ?)}, $self->{playerid}, $uniqueid, $game)
+            if $self->{playerid};
 
     }
 
@@ -344,7 +346,8 @@ sub insertPlayer
     };
     my @vals = ($self->{name}, $self->{clan}, $::g_servers{$srv_addr}->{game}, $self->{display_events}, $hideranking);
     my $res = ::exec_cache("player_insert", $query, @vals);
-    $self->{playerid} = $::dbh->last_insert_id(undef, undef, undef, undef);
+    $self->{playerid} = $res ? $::dbh->last_insert_id(undef, undef, undef, undef) // 0 : 0;
+    ::printEvent("MYSQL", "The player '$self->{name}' could not be added to the database", 1) unless $self->{playerid};
 
 }
 
