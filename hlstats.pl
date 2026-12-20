@@ -3847,8 +3847,17 @@ if ($g_stdin == 0) {
             # A game server that just started does not know its address yet and says 0.0.0.0
             $addr = $tx->remote_address . ":$1" if $addr =~ /^0\.0\.0\.0:(\d+)$/;
             my $body = $tx->req->body // '';
-            $tx->res->code(200);
             $tx->res->headers->content_type('text/plain');
+            # GET /health, for a monitor (Docker healthcheck...): 503 without a connection to the database. One that was
+            # lost is made again here, so a quiet daemon is not reported for it.
+            if ($tx->req->method eq 'GET' && $tx->req->url->path->to_route eq '/health') {
+                my $ok = eval { DB_connect(1) };
+                $tx->res->code($ok ? 200 : 503);
+                $tx->res->body($ok ? "OK\n" : "No connection to the database\n");
+                $tx->resume;
+                return;
+            }
+            $tx->res->code(200);
             $tx->res->body("OK\n");
             $tx->resume;
             my @lines = split(/\r?\n/, $body);
