@@ -15,6 +15,9 @@ package BASTARDrcon;
 use strict;
 
 use sigtrap;
+# Not for a crash: the handler returns to the instruction that crashed, which crashes again, and the daemon hangs in
+# that loop for ever. Let it end, so that whatever watches it can start it again.
+BEGIN { $SIG{$_} = 'DEFAULT' for grep { exists $SIG{$_} } qw(SEGV BUS ILL FPE); }
 use Socket qw(PF_INET SOCK_DGRAM INADDR_ANY sockaddr_in inet_aton);
 use IO::Select;
 use Scalar::Util;
